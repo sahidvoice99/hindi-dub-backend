@@ -127,8 +127,10 @@ async function synthesizeWithRotation(
 
       if (response.ok) {
         currentKeyIndex = keyIndexToUse;
-        const arrayBuffer = await response.arrayBuffer();
-        return Buffer.from(arrayBuffer);
+        const arrayBuffer = await response.arrayBuffer();return Buffer.from(arrayBuffer as unknown as ArrayBuffer);
+
+        return Buffer.return Buffer.from(arrayBuffer as unknown as ArrayBuffer);
+        from(arrayBuffer);
       }
 
       const errorText = await response.text();
