@@ -1,9 +1,9 @@
 /**
  * WAV फ़ाइल से PCM ऑडियो डेटा निकालने, साइलेंस ट्रिम करने
- * और कई ऑडियो क्लिप्स को आपस में जोड़ने के लिए यूटिलिटी।
+ * और कई ऑडियो क्लिप्स को आपस में जोड़ने के लिए यूटिलिटी फ़ंक्शन
  */
 
-interface ParsedWav {
+export interface ParsedWav {
   sampleRate: number;
   numChannels: number;
   bitsPerSample: number;
@@ -12,7 +12,7 @@ interface ParsedWav {
 
 export function parseWavBuffer(buffer: Buffer): ParsedWav {
   if (buffer.toString("ascii", 0, 4) !== "RIFF" || buffer.toString("ascii", 8, 12) !== "WAVE") {
-    throw new Error("Invalid WAV format received from TTS API");
+    throw new Error("Invalid WAV format received");
   }
 
   let offset = 12;
@@ -21,105 +21,105 @@ export function parseWavBuffer(buffer: Buffer): ParsedWav {
   let bitsPerSample = 16;
   let pcmData = Buffer.alloc(0);
 
-  while (offset < buffer.length) {
+  while (offset + 8 <= buffer.length) {
     const chunkId = buffer.toString("ascii", offset, offset + 4);
     const chunkSize = buffer.readUInt32LE(offset + 4);
+    const chunkStart = offset + 8;
+    const chunkEnd = Math.min(chunkStart + chunkSize, buffer.length);
 
-    if (chunkId === "fmt ") {
-      numChannels = buffer.readUInt16LE(offset + 10);
-      sampleRate = buffer.readUInt32LE(offset + 12);
-      bitsPerSample = buffer.readUInt16LE(offset + 22);
+    if (chunkId === "fmt " && chunkSize >= 16 && chunkStart + 16 <= buffer.length) {
+      numChannels = buffer.readUInt16LE(chunkStart + 2);
+      sampleRate = buffer.readUInt32LE(chunkStart + 4);
+      bitsPerSample = buffer.readUInt16LE(chunkStart + 14);
     } else if (chunkId === "data") {
-      pcmData = buffer.subarray(offset + 8, offset + 8 + chunkSize);
-      break;
+      pcmData = Buffer.from(buffer.subarray(chunkStart, chunkEnd));
     }
 
-    offset += 8 + chunkSize;
+    offset = chunkStart + chunkSize + (chunkSize % 2);
   }
 
-  return { sampleRate, numChannels, bitsPerSample, pcmData };
+  return {
+    sampleRate,
+    numChannels,
+    bitsPerSample,
+    pcmData,
+  };
 }
 
-/**
- * 16-bit PCM ऑडियो बफर के आगे और पीछे से साइलेंस (Silence) काटता है।
- */
-export function trimSilenceFromPcm(
+export function trimSilencePcm(
   pcmData: Buffer,
-  sampleRate: number,
-  threshold = 350, // साइलेंस पहचानने की सेंसिटिविटी
-  paddingMs = 80   // प्राकृतिक साँस/गैप के लिए 80ms का हल्का मार्जिन
+  bitsPerSample: number,
+  thresholdRatio = 0.015
 ): Buffer {
-  const bytesPerSample = 2; // 16-bit PCM
-  const totalSamples = Math.floor(pcmData.length / bytesPerSample);
-  if (totalSamples === 0) return pcmData;
+  if (bitsPerSample !== 16 || pcmData.length < 4) {
+    return pcmData;
+  }
+
+  const maxAmp = 32767;
+  const threshold = Math.max(1, Math.floor(maxAmp * thresholdRatio));
+  const totalSamples = Math.floor(pcmData.length / 2);
 
   let startSample = 0;
+  while (startSample < totalSamples) {
+    const sample = Math.abs(pcmData.readInt16LE(startSample * 2));
+    if (sample > threshold) break;
+    startSample++;
+  }
+
   let endSample = totalSamples - 1;
-
-  // आगे का साइलेंस ढूँढें
-  for (let i = 0; i < totalSamples; i++) {
-    const amplitude = Math.abs(pcmData.readInt16LE(i * bytesPerSample));
-    if (amplitude > threshold) {
-      startSample = i;
-      break;
-    }
+  while (endSample > startSample) {
+    const sample = Math.abs(pcmData.readInt16LE(endSample * 2));
+    if (sample > threshold) break;
+    endSample--;
   }
 
-  // पीछे का साइलेंस ढूँढें
-  for (let i = totalSamples - 1; i >= startSample; i--) {
-    const amplitude = Math.abs(pcmData.readInt16LE(i * bytesPerSample));
-    if (amplitude > threshold) {
-      endSample = i;
-      break;
-    }
+  if (startSample >= endSample) {
+    return Buffer.alloc(0);
   }
 
-  const paddingSamples = Math.floor((sampleRate * paddingMs) / 1000);
-  const finalStart = Math.max(0, startSample - paddingSamples);
-  const finalEnd = Math.min(totalSamples - 1, endSample + paddingSamples);
+  const padSamples = Math.min(startSample, 240);
+  const safeStartSample = Math.max(0, startSample - padSamples);
+  const safeEndSample = Math.min(totalSamples, endSample + padSamples + 1);
 
-  return pcmData.subarray(finalStart * bytesPerSample, (finalEnd + 1) * bytesPerSample);
+  return Buffer.from(pcmData.subarray(safeStartSample * 2, safeEndSample * 2));
 }
 
-/**
- * सभी PCM ऑडियो टुकड़ों को जोड़कर एक वैलिड WAV फ़ाइल बफर बनाता है।
- */
-export function buildWavFromPcmChunks(
-  chunks: Buffer[],
+export function createWavFromPcm(
+  pcmChunks: Buffer[],
   sampleRate = 24000,
   numChannels = 1,
   bitsPerSample = 16
 ): Buffer {
-  // दो संवादों के बीच 150ms का स्वाभाविक पॉज़ (Pause) जोड़ें
-  const gapBytes = Math.floor((sampleRate * 0.15) * (bitsPerSample / 8) * numChannels);
-  const silenceGap = Buffer.alloc(gapBytes);
-
-  const combinedChunks: Buffer[] = [];
-  chunks.forEach((chunk, index) => {
-    combinedChunks.push(chunk);
-    if (index < chunks.length - 1) {
-      combinedChunks.push(silenceGap);
-    }
-  });
-
-  const totalPcmData = Buffer.concat(combinedChunks);
+  const validChunks = pcmChunks.filter((c) => c && c.length > 0);
+  const totalPcmBytes = validChunks.reduce((sum, c) => sum + c.length, 0);
   const byteRate = (sampleRate * numChannels * bitsPerSample) / 8;
   const blockAlign = (numChannels * bitsPerSample) / 8;
-  const wavHeader = Buffer.alloc(44);
 
-  wavHeader.write("RIFF", 0);
-  wavHeader.writeUInt32LE(36 + totalPcmData.length, 4);
-  wavHeader.write("WAVE", 8);
-  wavHeader.write("fmt ", 12);
-  wavHeader.writeUInt32LE(16, 16); // Subchunk1Size (PCM)
-  wavHeader.writeUInt16LE(1, 20);  // AudioFormat (1 = PCM)
-  wavHeader.writeUInt16LE(numChannels, 22);
-  wavHeader.writeUInt32LE(sampleRate, 24);
-  wavHeader.writeUInt32LE(byteRate, 28);
-  wavHeader.writeUInt16LE(blockAlign, 32);
-  wavHeader.writeUInt16LE(bitsPerSample, 34);
-  wavHeader.write("data", 36);
-  wavHeader.writeUInt32LE(totalPcmData.length, 40);
+  const header = Buffer.alloc(44);
+  header.write("RIFF", 0, "ascii");
+  header.writeUInt32LE(36 + totalPcmBytes, 4);
+  header.write("WAVE", 8, "ascii");
+  header.write("fmt ", 12, "ascii");
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20); // PCM format
+  header.writeUInt16LE(numChannels, 22);
+  header.writeUInt32LE(sampleRate, 24);
+  header.writeUInt32LE(byteRate, 28);
+  header.writeUInt16LE(blockAlign, 32);
+  header.writeUInt16LE(bitsPerSample, 34);
+  header.write("data", 36, "ascii");
+  header.writeUInt32LE(totalPcmBytes, 40);
 
-  return Buffer.concat([wavHeader, totalPcmData]);
+  return Buffer.concat([header, ...validChunks]);
+}
+
+export function createSilencePcm(
+  durationMs: number,
+  sampleRate = 24000,
+  numChannels = 1,
+  bitsPerSample = 16
+): Buffer {
+  const bytesPerSample = (numChannels * bitsPerSample) / 8;
+  const numSamples = Math.max(0, Math.round((sampleRate * durationMs) / 1000));
+  return Buffer.alloc(numSamples * bytesPerSample, 0);
 }
