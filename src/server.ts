@@ -153,7 +153,8 @@ async function synthesizeWithRotation(
 
 app.get("/", (_req: Request, res: Response) => {
   const keysCount = getCartesiaApiKeys().length;
-  res.json({
+    const keysCount = getCartesiaApiKeys().length;
+
     status: "online",
     model: "sonic-3.5",
     language: "hi",
