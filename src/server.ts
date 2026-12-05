@@ -2,7 +2,7 @@ import express, { Request, Response } from "express";
 import cors from "cors";
 import dotenv from "dotenv";
 import { VOICE_CONFIG, DEFAULT_VOICE_ID } from "./voice-config";
-import { parseWavBuffer, trimSilenceFromPcm, buildWavFromPcmChunks } from "./audio-utils";
+import { parseWavBuffer, trimSilenceFromPcm, buildWavFromPcm } from "./audio-utils";
 
 dotenv.config();
 
@@ -16,7 +16,11 @@ app.use(
     allowedHeaders: ["Content-Type", "Authorization"],
   })
 );
-app.use(express.json({ limit: "5mb" }));
+
+app.use(express.json({ limit: "25mb" }));
+app.use(express.urlencoded({ extended: true, limit: "25mb" }));
+
+let currentKeyIndex = 0;
 
 function getCartesiaApiKeys(): string[] {
   const keys: string[] = [];
@@ -25,46 +29,63 @@ function getCartesiaApiKeys(): string[] {
     keys.push(process.env.CARTESIA_API_KEY.trim());
   }
 
-  for (let i = 2; i <= 50; i++) {
-    const key = process.env[`CARTESIA_API_KEY_${i}`];
-    if (key && key.trim()) {
-      keys.push(key.trim());
+  for (let i = 1; i <= 20; i++) {
+    const k = process.env[`CARTESIA_API_KEY_${i}`];
+    if (k && k.trim()) {
+      keys.push(k.trim());
     }
   }
 
-  return keys;
+  return Array.from(new Set(keys));
 }
 
-let currentKeyIndex = 0;
-
-interface ScriptLine {
-  character: string;
+interface ParsedLine {
+  speaker: string;
   voiceId: string;
   text: string;
 }
 
-function parseScript(rawScript: string): ScriptLine[] {
-  const lines = rawScript
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0);
+function resolveVoiceId(speakerRaw: string): string {
+  const clean = speakerRaw.trim().toLowerCase();
 
-  const parsed: ScriptLine[] = [];
+  for (const [, cfg] of Object.entries(VOICE_CONFIG)) {
+    if (cfg.id.toLowerCase() === clean) {
+      return cfg.id;
+    }
+    if (cfg.label.toLowerCase() === clean) {
+      return cfg.id;
+    }
+    if (cfg.aliases.some((alias) => alias.toLowerCase() === clean)) {
+      return cfg.id;
+    }
+  }
+
+  return DEFAULT_VOICE_ID;
+}
+
+function parseScript(script: string): ParsedLine[] {
+  const lines = script
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  const parsed: ParsedLine[] = [];
 
   for (const line of lines) {
-    const match = line.match(/^\[(.*?)\]\s*:\s*(.+)$/);
-    if (match) {
-      const tag = match[1].trim();
-      const text = match[2].trim();
-      const mapping = VOICE_CONFIG[tag];
-      parsed.push({
-        character: tag,
-        voiceId: mapping ? mapping.voiceId : DEFAULT_VOICE_ID,
-        text,
-      });
+    const colonIdx = line.indexOf(":");
+    if (colonIdx > 0) {
+      const speakerPart = line.slice(0, colonIdx).trim();
+      const textPart = line.slice(colonIdx + 1).trim();
+      if (textPart) {
+        parsed.push({
+          speaker: speakerPart,
+          voiceId: resolveVoiceId(speakerPart),
+          text: textPart,
+        });
+      }
     } else {
       parsed.push({
-        character: "Default",
+        speaker: "Narrator",
         voiceId: DEFAULT_VOICE_ID,
         text: line,
       });
@@ -74,25 +95,14 @@ function parseScript(rawScript: string): ScriptLine[] {
   return parsed;
 }
 
-async function synthesizeWithRotation(
-  text: string,
-  voiceId: string,
-  speed: string
-): Promise<Buffer> {
+async function synthesizeLineWithCartesia(text: string, voiceId: string): Promise<Buffer> {
   const apiKeys = getCartesiaApiKeys();
   if (apiKeys.length === 0) {
-    throw new Error("सर्वर पर कोई भी CARTESIA_API_KEY सेट नहीं है।");
+    throw new Error("CARTESIA_API_KEY सेट नहीं है। कृपया Render Environment Variables में API Key जोड़ें।");
   }
 
   const totalKeys = apiKeys.length;
-  let lastError = "";
-
-  const speedMap: Record<string, string> = {
-    slow: "slow",
-    normal: "normal",
-    fast: "fast",
-  };
-  const selectedSpeed = speedMap[speed] || "normal";
+  let lastError = "Cartesia TTS request failed";
 
   for (let attempt = 0; attempt < totalKeys; attempt++) {
     const keyIndexToUse = (currentKeyIndex + attempt) % totalKeys;
@@ -103,7 +113,7 @@ async function synthesizeWithRotation(
         method: "POST",
         headers: {
           "X-API-Key": apiKey,
-          "Cartesia-Version": "2024-11-13",
+          "Cartesia-Version": "2025-04-16",
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
@@ -112,9 +122,6 @@ async function synthesizeWithRotation(
           voice: {
             mode: "id",
             id: voiceId,
-            __experimental_controls: {
-              speed: selectedSpeed,
-            },
           },
           language: "hi",
           output_format: {
@@ -127,17 +134,15 @@ async function synthesizeWithRotation(
 
       if (response.ok) {
         currentKeyIndex = keyIndexToUse;
-        const arrayBuffer = await response.arrayBuffer();return Buffer.from(arrayBuffer as unknown as ArrayBuffer);
-  
-    return Buffer.from(arrayBuffer as unknown as ArrayBuffer);
-}
+        const arrayBuffer = await response.arrayBuffer();
+        return Buffer.from(arrayBuffer as unknown as ArrayBuffer);
+      }
 
-  
-        const errorText = await response.text();
+      const errorText = await response.text();
       lastError = `Key #${keyIndexToUse + 1} Error (${response.status}): ${errorText}`;
 
       if ([401, 402, 403, 429].includes(response.status)) {
-        console.warn(`Key #${keyIndexToUse + 1} exhausted/failed. Rotating to next key...`);
+        console.warn(`Key #${keyIndexToUse + 1} exhausted or unauthorized, rotating...`);
         continue;
       } else {
         throw new Error(lastError);
@@ -147,14 +152,12 @@ async function synthesizeWithRotation(
     }
   }
 
-  throw new Error(`सभी API Keys का बैलेंस खत्म हो गया है या वे काम नहीं कर रही हैं। विवरण: ${lastError}`);
-
-
+  throw new Error(`सभी API Keys का बैलेंस खत्म हो गया है या वे काम नहीं कर रही हैं। अंतिम त्रुटि: ${lastError}`);
+}
 
 app.get("/", (_req: Request, res: Response) => {
   const keysCount = getCartesiaApiKeys().length;
-    const keysCount = getCartesiaApiKeys().length;
-
+  res.json({
     status: "online",
     model: "sonic-3.5",
     language: "hi",
@@ -164,7 +167,7 @@ app.get("/", (_req: Request, res: Response) => {
 
 app.post("/api/dub", async (req: Request, res: Response) => {
   try {
-    const { script, trimSilence = true, speed = "normal" } = req.body;
+    const { script, trimSilence = true } = req.body || {};
 
     if (!script || typeof script !== "string" || !script.trim()) {
       res.status(400).send("कृपया डबिंग के लिए स्क्रिप्ट लिखें।");
@@ -173,7 +176,7 @@ app.post("/api/dub", async (req: Request, res: Response) => {
 
     const lines = parseScript(script);
     if (lines.length === 0) {
-      res.status(400).send("स्क्रिप्ट में कोई मान्य संवाद नहीं मिला।");
+      res.status(400).send("स्क्रिप्ट में कोई मान्य लाइन नहीं मिली।");
       return;
     }
 
@@ -183,7 +186,7 @@ app.post("/api/dub", async (req: Request, res: Response) => {
     let bitsPerSample = 16;
 
     for (const line of lines) {
-      const wavBuffer = await synthesizeWithRotation(line.text, line.voiceId, speed);
+      const wavBuffer = await synthesizeLineWithCartesia(line.text, line.voiceId);
       const parsed = parseWavBuffer(wavBuffer);
 
       sampleRate = parsed.sampleRate;
@@ -191,25 +194,20 @@ app.post("/api/dub", async (req: Request, res: Response) => {
       bitsPerSample = parsed.bitsPerSample;
 
       const processedPcm = trimSilence
-        ? trimSilenceFromPcm(parsed.pcmData, sampleRate)
+        ? trimSilenceFromPcm(parsed.pcmData, parsed.sampleRate, parsed.numChannels, parsed.bitsPerSample)
         : parsed.pcmData;
 
       pcmChunks.push(processedPcm);
     }
 
-    const finalWavBuffer = buildWavFromPcmChunks(
-      pcmChunks,
-      sampleRate,
-      numChannels,
-      bitsPerSample
-    );
+    const finalWavBuffer = buildWavFromPcm(pcmChunks, sampleRate, numChannels, bitsPerSample);
 
     res.setHeader("Content-Type", "audio/wav");
-    res.setHeader("Content-Disposition", 'attachment; filename="dubbed-audio.wav"');
+    res.setHeader("Content-Disposition", 'attachment; filename="hindi-dubbed.wav"');
     res.send(finalWavBuffer);
   } catch (error: any) {
     console.error("Dubbing Error:", error);
-    res.status(500).send(error.message || "सर्वर पर ऑडियो बनाते समय त्रुटि हुई।");
+    res.status(500).send(error.message || "ऑडियो जनरेट करने में समस्या आई।");
   }
 });
 
