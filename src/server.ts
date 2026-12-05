@@ -129,7 +129,9 @@ async function synthesizeWithRotation(
         currentKeyIndex = keyIndexToUse;
         const arrayBuffer = await response.arrayBuffer();return Buffer.from(arrayBuffer as unknown as ArrayBuffer);
   
-  return Buffer.from(arrayBuffer as unknown as ArrayBuffer);
+    return Buffer.from(arrayBuffer as unknown as ArrayBuffer);
+}
+
   
         const errorText = await response.text();
       lastError = `Key #${keyIndexToUse + 1} Error (${response.status}): ${errorText}`;
@@ -146,7 +148,8 @@ async function synthesizeWithRotation(
   }
 
   throw new Error(`सभी API Keys का बैलेंस खत्म हो गया है या वे काम नहीं कर रही हैं। विवरण: ${lastError}`);
-}
+
+
 
 app.get("/", (_req: Request, res: Response) => {
   const keysCount = getCartesiaApiKeys().length;
