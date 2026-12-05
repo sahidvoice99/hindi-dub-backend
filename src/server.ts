@@ -2,7 +2,7 @@ import express, { Request, Response } from "express";
 import cors from "cors";
 import dotenv from "dotenv";
 import { VOICE_CONFIG, DEFAULT_VOICE_ID } from "./voice-config";
-import { parseWavBuffer, trimSilenceFromPcm, buildWavFromPcm } from "./audio-utils";
+import { parseWavBuffer, trimSilencePcm, createWavFromPcm } from "./audio-utils";
 
 dotenv.config();
 
@@ -55,11 +55,10 @@ function resolveVoiceId(speakerRaw: string): string {
     if (cfg.label.toLowerCase() === clean) {
       return cfg.id;
     }
-        const aliases = (cfg as { aliases?: string[] }).aliases;
+    const aliases = (cfg as { aliases?: string[] }).aliases;
     if (Array.isArray(aliases) && aliases.some((alias: string) => alias.toLowerCase() === clean)) {
       return cfg.id;
     }
-
   }
 
   return DEFAULT_VOICE_ID;
@@ -196,13 +195,13 @@ app.post("/api/dub", async (req: Request, res: Response) => {
       bitsPerSample = parsed.bitsPerSample;
 
       const processedPcm = trimSilence
-        ? trimSilenceFromPcm(parsed.pcmData, parsed.sampleRate, parsed.numChannels, parsed.bitsPerSample)
+        ? trimSilencePcm(parsed.pcmData, parsed.bitsPerSample)
         : parsed.pcmData;
 
       pcmChunks.push(processedPcm);
     }
 
-    const finalWavBuffer = buildWavFromPcm(pcmChunks, sampleRate, numChannels, bitsPerSample);
+    const finalWavBuffer = createWavFromPcm(pcmChunks, sampleRate, numChannels, bitsPerSample);
 
     res.setHeader("Content-Type", "audio/wav");
     res.setHeader("Content-Disposition", 'attachment; filename="hindi-dubbed.wav"');
