@@ -55,9 +55,11 @@ function resolveVoiceId(speakerRaw: string): string {
     if (cfg.label.toLowerCase() === clean) {
       return cfg.id;
     }
-    if (cfg.aliases.some((alias) => alias.toLowerCase() === clean)) {
+        const aliases = (cfg as { aliases?: string[] }).aliases;
+    if (Array.isArray(aliases) && aliases.some((alias: string) => alias.toLowerCase() === clean)) {
       return cfg.id;
     }
+
   }
 
   return DEFAULT_VOICE_ID;
