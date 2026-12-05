@@ -1,87 +1,173 @@
-export interface VoiceMapping {
+export type VoiceGender = "female" | "male";
+
+export interface VoiceOption {
   id: string;
   label: string;
-  gender: "female" | "male";
-  voiceId: string;
+  gender: VoiceGender;
+  aliases?: string[];
 }
 
-/**
- * यहाँ अपनी Cartesia AI की असली Voice IDs पेस्ट करें।
- * अभी प्लेसहोल्डर के तौर पर डिफ़ॉल्ट IDs दी गई हैं।
- */
-export const VOICE_CONFIG: Record<string, VoiceMapping> = {
-  "लड़की 1": {
-    id: "female_1",
+export const VOICE_CONFIG: VoiceOption[] = [
+  // 1 नंबर पर — लड़की 1
+  {
+    id: "F358df2e-9254-48a8-a4c1-d7e2c22cec69",
     label: "लड़की 1",
     gender: "female",
-    voiceId: "694f9389-aac1-45b6-b726-9d9369183238", // अपनी Female 1 Voice ID यहाँ बदलें
+    aliases: ["1", "female 1", "ladki 1", "girl 1", "default", "female"],
   },
-  "लड़की 2": {
-    id: "female_2",
+  {
+    id: "4459a9a5-69d6-4680-b970-e13dc51845b6",
     label: "लड़की 2",
     gender: "female",
-    voiceId: "a0e99841-438c-4a64-b679-ae501e7d6091", // अपनी Female 2 Voice ID यहाँ बदलें
+    aliases: ["2", "female 2", "ladki 2", "girl 2"],
   },
-  "लड़की 3": {
-    id: "female_3",
+  {
+    id: "e6b71342-48f1-4c70-a13a-d197b176ff24",
     label: "लड़की 3",
     gender: "female",
-    voiceId: "79a125e8-cd45-4c13-8a67-188112f4dd22", // अपनी Female 3 Voice ID यहाँ बदलें
+    aliases: ["3", "female 3", "ladki 3", "girl 3"],
   },
-  "लड़की 4": {
-    id: "female_4",
+  {
+    id: "32b0f12b-67c3-421d-8850-b46c019ced91",
     label: "लड़की 4",
     gender: "female",
-    voiceId: "156fb8d2-335b-4950-9cb3-a2d33befec77", // अपनी Female 4 Voice ID यहाँ बदलें
+    aliases: ["4", "female 4", "ladki 4", "girl 4"],
   },
-  "लड़की 5": {
-    id: "female_5",
+  {
+    id: "a631bc8b-ea1c-49bb-8dab-7a118afd11b8",
     label: "लड़की 5",
     gender: "female",
-    voiceId: "e07c00bc-4134-4eae-9ea4-1a55fb45746b", // अपनी Female 5 Voice ID यहाँ बदलें
+    aliases: ["5", "female 5", "ladki 5", "girl 5"],
   },
-  "लड़की 6": {
-    id: "female_6",
+  {
+    id: "6b02ffe5-e3cb-48c0-a023-c72f85953375",
     label: "लड़की 6",
     gender: "female",
-    voiceId: "f786b574-daa5-4673-aa0c-cbe3e8534c02", // अपनी Female 6 Voice ID यहाँ बदलें
+    aliases: ["6", "female 6", "ladki 6", "girl 6"],
   },
-  "लड़की 7": {
-    id: "female_7",
+  {
+    id: "0f14d8cb-f039-41fe-a813-a9b4bee7eed8",
     label: "लड़की 7",
     gender: "female",
-    voiceId: "248be419-c632-4f23-adf1-5324ed7dbf1b", // अपनी Female 7 Voice ID यहाँ बदलें
+    aliases: ["7", "female 7", "ladki 7", "girl 7"],
   },
-  "लड़का 1": {
-    id: "male_1",
+  {
+    id: "a81fccdc-5595-4dfc-ae76-4de6a515b8a2",
+    label: "लड़की 8",
+    gender: "female",
+    aliases: ["8", "female 8", "ladki 8", "girl 8"],
+  },
+  {
+    id: "e8e5fffb-252c-436d-b842-8879b84445b6",
+    label: "लड़की 9",
+    gender: "female",
+    aliases: ["9", "female 9", "ladki 9", "girl 9"],
+  },
+
+  // लड़का (1 से 10)
+  {
+    id: "9b953e7b-86a8-42f0-b625-1434fb15392b",
     label: "लड़का 1",
     gender: "male",
-    voiceId: "a167e0f3-df7e-4d52-a9c3-f949145efdab", // अपनी Male 1 Voice ID यहाँ बदलें
+    aliases: ["male 1", "ladka 1", "boy 1", "male"],
   },
-  "लड़का 2": {
-    id: "male_2",
+  {
+    id: "b5fbb8ab-ef8c-4b92-b040-31b5ec2ec2e9",
     label: "लड़का 2",
     gender: "male",
-    voiceId: "79f8b5fb-2cc8-479a-80df-29f7a7cf1a3e", // अपनी Male 2 Voice ID यहाँ बदलें
+    aliases: ["male 2", "ladka 2", "boy 2"],
   },
-  "लड़का 3": {
-    id: "male_3",
+  {
+    id: "97303aad-1a66-4edf-870a-58e6ba545005",
     label: "लड़का 3",
     gender: "male",
-    voiceId: "5619d38c-cf51-4d8e-9575-48f61a280413", // अपनी Male 3 Voice ID यहाँ बदलें
+    aliases: ["male 3", "ladka 3", "boy 3"],
   },
-  "लड़का 4": {
-    id: "male_4",
+  {
+    id: "c7be5dde-c1e6-4ebe-9096-ddc4b4edb1cc",
     label: "लड़का 4",
     gender: "male",
-    voiceId: "41534e16-2966-4c6b-9670-111411def906", // अपनी Male 4 Voice ID यहाँ बदलें
+    aliases: ["male 4", "ladka 4", "boy 4"],
   },
-  "लड़का 5": {
-    id: "male_5",
+  {
+    id: "4e1a8eca-d53a-45ea-bb73-5c00be75f03e",
     label: "लड़का 5",
     gender: "male",
-    voiceId: "829ccd10-f8b3-43cd-b8a0-4aeaa81f3b30", // अपनी Male 5 Voice ID यहाँ बदलें
+    aliases: ["male 5", "ladka 5", "boy 5"],
   },
-};
+  {
+    id: "78e608e9-7258-464d-83c0-badcef173bab",
+    label: "लड़का 6",
+    gender: "male",
+    aliases: ["male 6", "ladka 6", "boy 6"],
+  },
+  {
+    id: "14008c51-fbf4-418e-ae23-9316a03dcfa2",
+    label: "लड़का 7",
+    gender: "male",
+    aliases: ["male 7", "ladka 7", "boy 7"],
+  },
+  {
+    id: "098fb15d-2597-4186-8b74-25340050b6e7",
+    label: "लड़का 8",
+    gender: "male",
+    aliases: ["male 8", "ladka 8", "boy 8"],
+  },
+  {
+    id: "adf97b9d-905c-41de-9fe9-afb387116d06",
+    label: "लड़का 9",
+    gender: "male",
+    aliases: ["male 9", "ladka 9", "boy 9"],
+  },
+  {
+    id: "4df027cb-2920-4a1f-8c34-f21529d5c3fe",
+    label: "लड़का 10",
+    gender: "male",
+    aliases: ["male 10", "ladka 10", "boy 10"],
+  },
+];
 
-export const DEFAULT_VOICE_ID = VOICE_CONFIG["लड़की 1"].voiceId;
+export const DEFAULT_VOICE_ID = VOICE_CONFIG[0].id;
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function resolveVoiceId(speakerRaw?: string | null): string {
+  if (!speakerRaw) return DEFAULT_VOICE_ID;
+  const cleaned = speakerRaw.trim();
+  if (!cleaned) return DEFAULT_VOICE_ID;
+
+  // अगर सीधे कोई Voice ID (UUID) भेजी जाए
+  if (UUID_REGEX.test(cleaned)) {
+    return cleaned;
+  }
+
+  const lower = cleaned.toLowerCase();
+
+  // सीधे ID या label या alias से मैच करें
+  const exactMatch = VOICE_CONFIG.find(
+    (v) =>
+      v.id.toLowerCase() === lower ||
+      v.label.toLowerCase() === lower ||
+      v.aliases?.some((a) => a.toLowerCase() === lower)
+  );
+  if (exactMatch) return exactMatch.id;
+
+  // आंशिक मैच (जैसे "लड़की 3" या "ladka 5")
+  const partialMatch = VOICE_CONFIG.find(
+    (v) =>
+      lower.includes(v.label.toLowerCase()) ||
+      v.aliases?.some((a) => lower.includes(a.toLowerCase()))
+  );
+  if (partialMatch) return partialMatch.id;
+
+  // जेंडर के आधार पर पहली वॉइस
+  if (lower.includes("लड़का") || lower.includes("male") || lower.includes("boy") || lower.includes("ladka")) {
+    return VOICE_CONFIG.find((v) => v.gender === "male")?.id ?? DEFAULT_VOICE_ID;
+  }
+  if (lower.includes("लड़की") || lower.includes("female") || lower.includes("girl") || lower.includes("ladki")) {
+    return VOICE_CONFIG.find((v) => v.gender === "female")?.id ?? DEFAULT_VOICE_ID;
+  }
+
+  return DEFAULT_VOICE_ID;
+}
