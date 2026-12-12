@@ -8,13 +8,6 @@ export interface VoiceOption {
 }
 
 export const VOICE_CONFIG: VoiceOption[] = [
-  // 1 नंबर पर — लड़की 1
-  {
-    id: "F358df2e-9254-48a8-a4c1-d7e2c22cec69",
-    label: "लड़की 1",
-    gender: "female",
-    aliases: ["1", "female 1", "ladki 1", "girl 1", "default", "female"],
-  },
   {
     id: "4459a9a5-69d6-4680-b970-e13dc51845b6",
     label: "लड़की 2",
